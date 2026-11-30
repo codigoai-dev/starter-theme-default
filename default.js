@@ -12,6 +12,17 @@
     range.addEventListener("input", update);
     range.form?.addEventListener("reset", () => requestAnimationFrame(update));
   });
+  // Accept older snippets, but render one linked label with a decorative chevron.
+  document.querySelectorAll('nav[data-layout] button[data-nav-toggle]').forEach(button => {
+    const link = button.previousElementSibling;
+    if (!link?.matches('a')) return;
+    link.dataset.navToggle = '';
+    link.setAttribute('aria-controls', button.getAttribute('aria-controls'));
+    link.setAttribute('aria-expanded', 'false');
+    const icon = button.querySelector('svg');
+    if (icon) link.append(icon);
+    button.remove();
+  });
   // Responsive navigation is part of the theme, not the preview layout.
   const tabletNav = matchMedia("(max-width: 1024px)");
   const mobileNav = matchMedia("(max-width: 700px)");
@@ -46,7 +57,7 @@
         event.preventDefault(); setMenu(false, true);
       }
     });
-    nav.addEventListener("click", event => { if (compactNav(nav) && event.target.closest("a")) setMenu(false); });
+    nav.addEventListener("click", event => { if (compactNav(nav) && !event.defaultPrevented && event.target.closest("a")) setMenu(false); });
     document.addEventListener("click", event => { if (!nav.contains(event.target)) setMenu(false); });
     nav.addEventListener("focusout", () => requestAnimationFrame(() => { if (compactNav(nav) && !nav.contains(document.activeElement)) setMenu(false); }));
     const sync = () => {
@@ -59,20 +70,24 @@
     sync();
   });
 
-  // Disclosure navigation: parent links navigate; adjacent buttons reveal children.
+  // Dropdown navigation: hover/focus reveals children; linked labels navigate.
   const navButtons = [
     ...document.querySelectorAll("nav[data-layout] [data-nav-toggle]"),
   ];
   const isAccordion = element => compactNav(element.closest("nav[data-layout]")) || Boolean(element.closest('nav[data-layout="sidebar"][data-side="left"][data-style="edge"]'));
   const navAnimations = new WeakMap();
   function setNavPanel(button, panel, expanded) {
+    const running = navAnimations.get(panel);
+    if (!running && button.getAttribute("aria-expanded") === String(expanded)) return;
+    const start = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+    running?.cancel();
+    navAnimations.delete(panel);
+    panel.style.overflow = "";
     if (!expanded && panel.hidden) return;
     if (!isAccordion(button) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       panel.hidden = !expanded;
       return;
     }
-    const start = panel.hidden ? 0 : panel.getBoundingClientRect().height;
-    navAnimations.get(panel)?.cancel();
     panel.hidden = false;
     panel.style.overflow = "hidden";
     const animation = panel.animate({ height: [start + "px", (expanded ? panel.scrollHeight : 0) + "px"], opacity: expanded ? [0, 1] : [1, 0] }, { duration: 220, easing: "ease-out" });
@@ -83,6 +98,7 @@
       navAnimations.delete(panel);
     };
   }
+  let restoringNavFocus = false;
   function closeNav(button, focus = false) {
     const panel = document.getElementById(button.getAttribute("aria-controls"));
     panel
@@ -90,7 +106,7 @@
       .forEach((child) => closeNav(child));
     setNavPanel(button, panel, false);
     button.setAttribute("aria-expanded", "false");
-    if (focus) button.focus();
+    if (focus) { restoringNavFocus = true; button.focus(); restoringNavFocus = false; }
   }
   function openNav(button, focus = false) {
     const panel = document.getElementById(button.getAttribute("aria-controls"));
@@ -113,7 +129,8 @@
       // Measure from the outer navigation surface, including its padding.
       const surface = nested ? button.closest("ul").getBoundingClientRect() : nav.getBoundingClientRect();
       const gap = Number.parseFloat(getComputedStyle(nav).getPropertyValue("--ca-nav-dropdown-gap")) || 12;
-      let left = nested || sidebar ? surface.right + gap : anchor.left;
+      const parent = button.getBoundingClientRect();
+      let left = nested || sidebar ? surface.right + gap : parent.left + (parent.width - bounds.width) / 2;
       let top = nested || sidebar ? anchor.top : surface.bottom + gap;
       if (left + bounds.width > innerWidth - 12 && (nested || sidebar)) left = surface.left - bounds.width - gap;
       if (top + bounds.height > innerHeight - 12) top = (nested || sidebar ? anchor.top : surface.top) - bounds.height - gap;
@@ -122,17 +139,46 @@
     }
     if (focus) panel.querySelector("a")?.focus();
   }
-  navButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      button.getAttribute("aria-expanded") === "true" ? closeNav(button) : openNav(button);
+  navButtons.forEach((trigger) => {
+    const item = trigger.closest('li');
+    const nested = item.parentElement.parentElement.matches('li');
+    if (nested && !trigger.querySelector('[data-nav-label]')) {
+      const label = document.createElement('span');
+      label.dataset.navLabel = '';
+      [...trigger.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).forEach(node => label.append(node));
+      trigger.prepend(label);
+    }
+    let closeTimer;
+    const cancelClose = () => clearTimeout(closeTimer);
+    item.addEventListener('mouseenter', () => {
+      cancelClose();
+      if (!compactNav(trigger.closest('nav[data-layout]'))) openNav(trigger);
     });
-    button.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-        event.preventDefault();
-        openNav(button, true);
+    item.addEventListener('mouseleave', () => {
+      if (compactNav(trigger.closest('nav[data-layout]'))) return;
+      closeTimer = setTimeout(() => {
+        if (!item.contains(document.activeElement)) closeNav(trigger);
+      }, 220);
+    });
+    item.addEventListener('focusin', () => {
+      cancelClose();
+      if (!restoringNavFocus && !compactNav(trigger.closest('nav[data-layout]'))) openNav(trigger);
+    });
+    item.addEventListener('focusout', event => {
+      if (!item.contains(event.relatedTarget) && !item.matches(':hover') && !compactNav(trigger.closest('nav[data-layout]'))) closeNav(trigger);
+    });
+    trigger.addEventListener('click', event => {
+      // Nested linked text keeps its destination; the remaining row toggles children.
+      const compact = compactNav(trigger.closest('nav[data-layout]'));
+      if (trigger.matches('a[href]') && (!compact || (nested && (event.target.closest('[data-nav-label]') || event.detail === 0)))) return;
+      event.preventDefault();
+      trigger.getAttribute('aria-expanded') === 'true' ? closeNav(trigger) : openNav(trigger);
+    });
+    trigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        event.preventDefault(); openNav(trigger, true);
       }
     });
-
   });
   document.querySelectorAll("nav[data-layout]").forEach((nav) => {
     nav.addEventListener("keydown", (event) => {

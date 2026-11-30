@@ -2659,3 +2659,32 @@ nav[data-layout][data-menu-open="true"] {
     margin: 0;
   }
 }
+
+/* Linked dropdown labels: the chevron is decorative, not a second control. */
+nav[data-layout] a[data-nav-toggle] {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .4rem 0;
+  margin: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-decoration: none;
+}
+nav[data-layout] a[data-nav-toggle][aria-expanded="true"] { background: transparent; color: inherit; }
+nav[data-layout] a[data-nav-toggle] > svg { flex: 0 0 1em; width: 1em; height: 1em; margin: 0; pointer-events: none; }
+nav[data-layout] li:has(> a[data-nav-toggle]) { grid-template-columns: minmax(0, 1fr); }
+nav[data-layout] li > ul { z-index: 31; }
+nav[data-layout] a[data-nav-toggle]:hover { text-decoration: underline; }
+nav[data-layout]:has([data-nav-toggle][aria-expanded="true"]) { z-index: 61; }
+
+/* Nested child labels fill the row; their chevrons align at the far end. */
+nav[data-layout] li > ul a[data-nav-toggle],
+nav[data-layout]:not([data-style="edge"][data-layout="sidebar"][data-side="left"]) li > ul > li > a[data-nav-toggle] {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 1.5rem;
+}

@@ -87,3 +87,11 @@ The main-branch ZIP follows the latest published source. Tagged releases, when a
 ## License and attribution
 
 MIT licensed; see `LICENSE`. Retain the Bootstrap and Bootswatch notices in `THIRD-PARTY-NOTICES.md` when redistributing adapted source. There is no framework runtime, AI service, build step or paid API required. Glass's optional Google Fonts stylesheet makes a font request; otherwise components run locally.
+
+### Navigation dropdowns
+
+Put `data-nav-toggle`, `aria-expanded="false"` and `aria-controls` on the parent link itself, followed by its child `ul` (with the matching ID and `hidden`). Include an aria-hidden SVG chevron inside the link. Hover or keyboard focus reveals children; clicking a linked parent follows its URL. Arrow Down enters the child links and Escape closes the dropdown. In compact/hamburger layouts, tapping a parent label toggles its children instead of following the parent URL; child links navigate normally. Labels without a destination may use a button containing the label and chevron. Older adjacent-button snippets are normalized for compatibility. No menu roles are used for ordinary navigation links.
+
+Horizontal dropdown panels center on their parent label where viewport space permits; nested flyouts retain side positioning. Nested labels separate their text and chevron across the row. Compact navigation toggles children inline.
+
+For nested parents in compact navigation, tapping the text (or pressing Enter) follows the parent URL; tapping the remaining row/chevron area toggles its children. The chevron remains decorative rather than a separate button.
