@@ -2670,7 +2670,6 @@ nav[data-layout] a[data-nav-toggle] {
   color: inherit;
   background: transparent;
   border: 0;
-  font: inherit;
   text-decoration: none;
 }
 nav[data-layout] a[data-nav-toggle][aria-expanded="true"] { background: transparent; color: inherit; }
@@ -2687,4 +2686,12 @@ nav[data-layout]:not([data-style="edge"][data-layout="sidebar"][data-side="left"
   width: 100%;
   justify-content: space-between;
   gap: 1.5rem;
+}
+
+/* Edge-to-edge navigation keeps only its bottom boundary. */
+nav[data-layout][data-style="edge"] {
+  border-top-width: 0;
+  border-inline-width: 0;
+  border-bottom-style: solid;
+  border-bottom-width: 1px;
 }
